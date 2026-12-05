@@ -1,82 +1,2 @@
-import json
-import os
-import urllib.request
-
-names = {}
-for r in range(8):
-    for c in range(4):
-        names[(9*r+1)//2+c] = chr(97+2*c+r%2)+str(r+1)
-
-def parse(position):
-    cells, turn, quiet = position.split()
-    board = [9]*36
-    for i, v in zip(names, cells):
-        board[i] = {'.':0,'b':1,'B':2,'w':-1,'W':-2}[v]
-    return board, 1 if turn=='b' else -1, int(quiet)
-
-def moves(board, side):
-    captures, steps = [], []
-    def walk(b, i, piece, path):
-        extended = False
-        for d in ((4,5,-4,-5) if abs(piece)==2 else (4*side,5*side)):
-            mid, end = i+d, i+2*d
-            if mid not in names:
-                continue
-            if b[mid]==0:
-                if len(path)==1 and not captures:
-                    child=b.copy()
-                    child[i]=0
-                    child[mid]=piece if 4<=mid<32 else 2*side
-                    steps.append((path+(mid,),child,False))
-            elif end in names and b[mid]*side<0 and b[end]==0:
-                extended=True
-                child=b.copy()
-                child[mid]=child[i]=0
-                crown=abs(piece)==1 and not 4<=end<32
-                child[end]=2*side if crown else piece
-                if crown:
-                    captures.append((path+(end,),child,True))
-                else:
-                    walk(child,end,piece,path+(end,))
-        if len(path)>1 and not extended:
-            captures.append((path,b,True))
-    for i in names:
-        if board[i]*side>0:
-            walk(board,i,board[i],(i,))
-    return captures or steps
-
-def evaluate(b,s):
-    return s*sum(175*(v//2) if abs(v)==2 else 100*v+(i//5 if v==1 else -(7-i//5)) for i in names if (v:=b[i]))
-
-def search(b,s,q,depth,alpha,beta):
-    if q>=40: return 0
-    children=moves(b,s)
-    if not children: return -10000-depth
-    if not depth: return evaluate(b,s)
-    best=-20000
-    for _,child,cap in children:
-        score=-search(child,-s,0 if cap else q+1,depth-1,-beta,-alpha)
-        best=max(best,score)
-        alpha=max(alpha,best)
-        if alpha>=beta: break
-    return best
-
-def choose(position,legal):
-    if len(legal)==1: return legal[0]
-    b,s,q=parse(position)
-    best=-20000
-    for path,child,cap in moves(b,s):
-        score=-search(child,-s,0 if cap else q+1,3,-20000,-best)
-        if score>best:
-            best=score
-            answer=''.join(names[i] for i in path)
-    return answer
-
-def post(path,body):
-    req=urllib.request.Request(os.environ['MAKEFUN_ENV_URL']+path,json.dumps(body).encode(),{'Content-Type':'application/json'})
-    with urllib.request.urlopen(req) as response: return json.load(response)
-
-if __name__=='__main__':
-    while (g:=post('/game',{}))['status']!='done':
-        while g['status']=='your_move':
-            g=post('/move',{'game':g['game'],'move':choose(g['position'],g['legal_moves'])})
+#coding:l1
+import lzma;exec(lzma.decompress('\0\0\0Y\0\0\0\0\0\0\x004œ%Å¯^´Ìû•2ÔL•R#EH/\'@¿v~0ü1ÚšCö©»F	ÜÎrëO%ãšvºN£AãÕÚ^æÜ5&T![7ŒL	;K8™Ãe19,v\0›ëøŸìD´hcVa0/iô5×+iQæ°~üös£?hé™ø(æä°ü K5?O©şPåPCÑ×ëo†­´šÄIø¬ö*³À9\rhjZg\0¤\\_Î£;ŸÕ0¥Dæº@İ=ù\n(ü²rV#¡èçÅ˜zl]]Õç¡€,‹gïóz^;š¢şÂuñ¹a¸±Z„}y¾qÑîGŒ”†vqw2=Ø¡e,ô~*[‡\0³Ù>ØÉR®!ĞP"™FÏBãÁ3+@aE&ÒkpfGïäfh<ûoqÃ„ÓÂ#|¦Ñf“íU?–å…Ã²	ÌŞ}1:Ã¶¬Ğ„ƒvùî½2pùl@SÙv}‡1F3¤AÓ8I¨ºVMP¢‚ŞLcŒä*ş«Š^²GçÙ$w‚p\nË³é\0³rúSÖj®……¿Í¤1–Â€[Y(ÔXºFÈÌV·1ì®\']Øÿÿ<NPdõEüÏIø÷@÷y”®õ~lñò×•[º%:½L¾+f¶”Ñ‚-	ÈŸ/íª¼ ˜5ÈâåØ+”v·Kˆ.&S*Œñ$¿z`ï¼ôşâÃãFæGî–ÚĞÕïöZş`Ñûë¶W4¿Y/Ìºjw÷6¦%v„ñ£"Ğ$6Ø¦¯ò@\0Í­@¡‹şš•Ø·‹k·)\\=FqÌu°½\\k}ı•7š¤ÖÌë5¿4¸ÔPÖĞ.Ô˜àÕdâÂÒëâÿŞQƒÕ².Òİ{ËcÆ!Ñªc›Ã’¹¥$ñT€Ş50ö½á#G°.ºğB)5Ï·ìŒ3ı…N^âÕFäû¸A}oò|Ê@œºK$^×Ç¥Ï÷uÊÿã ¶UÍu»ŒævÕÖ(”é>¶uP„tì¤Ôã¾ÜÚnšáúàa\r_Ó†»<’b\\êáĞS}ş‹Øct_RöÇèÃÑ}¦X^W[³ƒ¾B/n´b=µŸõy_!UZ£2ê÷i”Ì’Tfé>Í»ñ‡bÑ¯±éW€Ÿí·iS}„¸Jq\0D<Ñdô‘·½ ¦Ö§ºtMÖS‹F*KA@>ùªwF˜„Uo&ÙVÊ? qÛ\n³»»	Nëúº²åT"Éc¢êé\0ƒxCÖ\n	Şp#¿—+Ñ"E‹´»ğ½—•ëæì»i·?|M¤©}šÉÖˆs¤‡ºUäÜ4_x¹\n4zauó¥wøšg,V‰EÛ8ş\\_yyøàEhC<ßõ°—dÂîX@³YĞí†÷úH£úˆx6ª…5³ò»d¿–î‡UQÛÆ+,%.•”bQœ`”Õ2¢É‚‘»ÔÔøÿáî@Kf÷ôBïØªÜÛF¡e—1óh\'Gë{"2Í/4lS“¡ÙSØÚ:£ÕX;™ègÃ$èÏbA ;0RæJì {‰E¹fš9úhíÂ,ä±×ïºs‹š×Ëº¼om¯á¾Ìç³M“½ÉøÑŸúÔs<ÃÑ<Ù@FpShç—T(Â2Am­±K6ä]BYósŒŞFãÅÆİHÙéˆ™Üû\nœ K	6óß¥0x¡}‡ûÖ	¹ô`µ	ÍßÈgï\'sfÊõéİjn…ÛmÈÄCÙ4C[%­ìÂV(ŞIûÌ‹­Ï:d€½dÏè¸%3!Q´°¨eÔw ÖéYÃ@‹‹>VÏœ›T„g—B‘u¯˜dÿ7[DïÑtÉôë,‘ÙUkZ¥¯:[|Åm¦ò§­óvÿİ3Èâèİ=„"14…ğCqVâa\0[Å×G¾\0ôøŠåâ\n…KT>•æ\r¡UÅÄN’îBó‰ÿRõôüÊW­şßùmÙ¼Nß\0µsLm[<=å +ğ×Ú,e¥1ÑöWáV( _·ƒf§>ÿ­¸ÌY›­Ÿz&CVÜÚÇ¦¼/-şsx5æÀ´% ıÏnò4¦”N\\mÑeÅR·O<øì¸|Ø,Ÿ©’€™"—´²‹¿í‘ó¿;8—è(•ód¯5à)whİ/öÿ× ?ìUÍv¤9©U\'5¯óW;İiZ“Å3×ãbuî…¯10"Éjz8w² (JM¡¡d¡¹çyJYÉ?OÃH=š"Sæá\0Í×/ÔNşÛLŞ+Oiø¦zí}*°aî]ı‚óyãtâÆ\0wš—/\'Û²4àî˜üùõ²*M¼w¾ç3ÇîfœzMXıyÒˆtøä Œ;¸Ä÷jái]FfÀ†›‚téÛ¼ıÊQTÏ=mÅqë»\n<"gq”î¸ûKU¹©N(Ík¤&+Ê¯çĞuÜ›o5ø	HÏ©íl=ºQE}õl•äím*\0¼ÙıİÔå(UÁåE,ÕŒpUDNöd5¤Ètå¢4Œ ÆU]b½íç™ï™€‘çï¨ùÁU5côãĞ¸A^ÇšrÏæ_jmÓ@”şĞC1t”Ÿ_ØQ##%èa­qˆ5ı;?ù×‚Õ®Gçëú·4û$×jÒfjW‹‡"u¤qì\0Ë¿oîe—şm‚ÜŒZ/ñš…@‘ë5¸ìç¸Íæ½»£s±<)ûÂ$€SşëaF’¤GRªÌ4¿\'S¹è°iÚ…úµ&|7	,‰MËqU¡‘›U—¹.½#Îº°÷Âï{àÅ°Rdx’À(kÆ”:«?r¨ÙTPÚPzß»yeë‰±lìì´Sz¶¦q£vt4oğ‘Àk½ÅcíE³ô±“-A‚çÚ>Š§Î!]{'.encode('l1')))
